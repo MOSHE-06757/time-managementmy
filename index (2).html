@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מעקב נוכחות - ענן</title>
+<script>
+  const FIREBASE_CONFIG = {
+     apiKey:            "AIzaSyD5rrsqWPJ9CAlGMMwlIQT21rjoLGwuwtU",
+authDomain:        "time-managementmy.firebaseapp.com",
+projectId:         "time-managementmy",
+storageBucket:     "time-managementmy.firebasestorage.app",
+messagingSenderId: "600661127749",
+appId:             "1:600661127749:web:2c60a39a9831bf5c31692c"
+  };
+  const CONFIG_READY = !FIREBASE_CONFIG.apiKey.includes("הכנס");
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#ffffff;--bg2:#f7f7f5;--bg3:#f0efe8;
+  --text:#1a1a1a;--text2:#666;--text3:#999;
+  --border:rgba(0,0,0,0.12);--border2:rgba(0,0,0,0.22);
+  --accent:#1D9E75;--accent-l:#E1F5EE;--accent-d:#0F6E56;
+  --radius:8px;--radius-lg:12px;
+  --warn:#BA7517;--warn-l:#FAEEDA;
+  --danger:#D85A30;--danger-l:#FAECE7;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1a1a18;--bg2:#242422;--bg3:#2c2c2a;
+    --text:#f0efe8;--text2:#999;--text3:#666;
+    --border:rgba(255,255,255,0.12);--border2:rgba(255,255,255,0.22);
+    --accent-l:#04342C;--accent-d:#9FE1CB;
+    --warn-l:#412402;--danger-l:#4A1B0C;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--bg3);color:var(--text);min-height:100vh;padding:1rem;}
+.container{max-width:900px;margin:0 auto;}
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:1rem;}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem;}
+.stat{background:var(--bg2);border-radius:var(--radius);padding:10px 14px;}
+.stat-v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;}
+.timer-big{font-size:58px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:3px;margin:.5rem 0;}
+.remaining-label{text-align:center;font-size:14px;color:var(--text2);margin-top:-5px;margin-bottom:15px;}
+.btn-row{display:flex;gap:10px;justify-content:center;margin-top:1rem;}
+.btn{padding:10px 22px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:14px;cursor:pointer;transition:all .15s;font-family:inherit;}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+.btn-danger{background:var(--danger-l);color:var(--danger);border-color:var(--danger);}
+.prog-bar{height:8px;background:var(--bg2);border-radius:4px;overflow:hidden;border:1px solid var(--border);}
+.prog-fill{height:100%;background:var(--accent);transition:width .5s ease;}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:1rem;overflow-x:auto;}
+.tab{padding:10px 15px;font-size:14px;border:none;background:transparent;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600;}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;}
+.cal-day-head{font-size:11px;color:var(--text2);font-weight:600;padding-bottom:5px;}
+.cal-day{background:var(--bg2);border:1px solid var(--border);border-radius:4px;aspect-ratio:1;padding:4px;font-size:12px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;}
+.cal-day:hover{border-color:var(--accent);}
+.cal-day.today{border:2px solid var(--accent);background:var(--accent-l);}
+.cal-day.other-month{opacity:0.3;cursor:default;}
+.cal-work-sum{font-size:9px;color:var(--accent-d);font-weight:bold;overflow:hidden;}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th,td{padding:10px;text-align:right;border-bottom:1px solid var(--border);}
+th{background:var(--bg2);color:var(--text2);}
+input{padding:8px;border-radius:4px;border:1px solid var(--border);font-family:inherit;color:var(--text);background:var(--bg);}
+
+/* מסך התחברות */
+#loginScreen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem;}
+.login-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:2rem;width:100%;max-width:360px;text-align:center;}
+.login-box h2{margin-bottom:0.3rem;}
+.login-box p{font-size:13px;color:var(--text2);margin-bottom:1.5rem;}
+.login-field{display:flex;flex-direction:column;gap:6px;text-align:right;margin-bottom:12px;}
+.login-field label{font-size:12px;font-weight:600;}
+.login-field input{width:100%;}
+.login-tabs{display:flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:1.5rem;}
+.login-tab{flex:1;padding:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:var(--text2);}
+.login-tab.active{background:var(--accent);color:#fff;font-weight:600;}
+.login-err{font-size:13px;margin-top:8px;min-height:20px;}
+
+/* סרגל סטטוס */
+#topBar{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;margin-bottom:1rem;font-size:13px;}
+.sync-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;vertical-align:middle;}
+.sync-online{background:#1D9E75;}
+.sync-offline{background:#BA7517;}
+.sync-saving{background:#3b82f6;animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* מסך טעינה */
+#loadingOverlay{position:fixed;inset:0;background:var(--bg3);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:999;}
+.spinner{width:38px;height:38px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+#configWarning{background:var(--warn-l);border:1px solid var(--warn);border-radius:var(--radius);padding:1rem;margin-bottom:1rem;font-size:13px;line-height:1.6;}
+</style>
+</head>
+<body>
+
+<!-- מסך טעינה -->
+<div id="loadingOverlay" style="display:none;">
+  <div class="spinner"></div>
+  <div style="color:var(--text2);">טוען נתונים...</div>
+</div>
+
+<!-- מסך התחברות -->
+<div id="loginScreen" style="display:none;">
+  <div class="login-box">
+    <h2>מעקב נוכחות</h2>
+    <p>כניסה עם חשבון — הנתונים יסונכרנו לענן</p>
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="setLoginMode('login',this)">כניסה</button>
+      <button class="login-tab" onclick="setLoginMode('register',this)">הרשמה</button>
+    </div>
+    <div class="login-field">
+      <label>אימייל</label>
+      <input type="email" id="authEmail" autocomplete="email" placeholder="your@email.com">
+    </div>
+    <div class="login-field">
+      <label>סיסמה</label>
+      <input type="password" id="authPass" autocomplete="current-password" placeholder="לפחות 6 תווים" onkeydown="if(event.key==='Enter')doAuth()">
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:4px;" onclick="doAuth()" id="authBtn">כניסה</button>
+    <div class="login-err" id="authErr"></div>
+    <div style="margin-top:1rem;font-size:12px;">
+      <button style="border:none;background:none;color:var(--text2);cursor:pointer;font-size:12px;" onclick="doReset()">שכחתי סיסמה</button>
+    </div>
+  </div>
+</div>
+
+<!-- אפליקציה ראשית -->
+<div id="mainApp" style="display:none;">
+<div class="container">
+  <div id="configWarning" style="display:none;">⚠️ <strong>נדרשת הגדרת Firebase.</strong> פתח את הקובץ בעורך טקסט ומלא את <code>FIREBASE_CONFIG</code>.</div>
+
+  <div id="topBar">
+    <div><span class="sync-dot" id="syncDot"></span><span id="syncLabel">טוען...</span></div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span id="userEmail" style="color:var(--text2);font-size:12px;"></span>
+      <button class="btn" style="padding:5px 12px;font-size:12px;" onclick="doLogout()">יציאה</button>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.2rem;">
+    <div><h1>מעקב נוכחות</h1><div id="dateLabel" style="font-size:14px;color:var(--text2);"></div></div>
+    <div id="mainClock" style="font-size:22px;font-weight:700;">00:00:00</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat"><div>עבודה היום</div><div class="stat-v" id="workHours" style="color:var(--accent);">00:00:00</div></div>
+    <div class="stat"><div>הפסקות</div><div class="stat-v" id="breakHours" style="color:var(--warn);">00:00:00</div></div>
+    <div class="stat"><div>יעד יומי</div><div class="stat-v" id="targetDisp">08:00:00</div></div>
+  </div>
+
+  <div class="card">
+    <div style="text-align:center;"><span id="statusBadge" style="padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold;">טוען...</span></div>
+    <div class="timer-big" id="timerDisp">00:00:00</div>
+    <div class="remaining-label" id="remainingDisp"></div>
+    <div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>התקדמות יומית</span><span id="progPct">0%</span></div>
+      <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnIn" onclick="checkIn()">כניסה</button>
+      <button class="btn" id="btnBreak" onclick="toggleBreak()" disabled>הפסקה</button>
+      <button class="btn btn-danger" id="btnOut" onclick="confirmCheckOut()" disabled>יציאה</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('log')">יומן יומי</button>
+      <button class="tab" onclick="showTab('manual')">הוספה ידנית</button>
+      <button class="tab" onclick="showTab('cal')">לוח שנה</button>
+      <button class="tab" onclick="showTab('export')">ייצוא דוחות</button>
+      <button class="tab" onclick="showTab('settings')">הגדרות</button>
+    </div>
+
+    <div id="tab-log" class="tab-content active">
+      <div id="logList"></div>
+      <div id="editArea" style="display:none;background:var(--warn-l);padding:12px;border-radius:8px;margin-top:10px;border:1px solid var(--warn);">
+        <strong>עריכת רשומה:</strong><br><br>
+        התחלה: <input type="time" id="editStart" step="1"> | סיום: <input type="time" id="editEnd" step="1">
+        <div style="margin-top:10px;">
+          <button class="btn btn-primary" onclick="saveEdit()">שמור שינויים</button>
+          <button class="btn" onclick="cancelEdit()">ביטול</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-manual" class="tab-content">
+      <div style="display:flex;flex-direction:column;gap:15px;max-width:300px;">
+        <h3>הוספת משמרת עבר</h3>
+        <div><label style="display:block;font-size:12px;">תאריך:</label><input type="date" id="manDate" style="width:100%;"></div>
+        <div style="display:flex;gap:10px;">
+          <div><label style="display:block;font-size:12px;">התחלה:</label><input type="time" id="manStart" style="width:100%;"></div>
+          <div><label style="display:block;font-size:12px;">סיום:</label><input type="time" id="manEnd" style="width:100%;"></div>
+        </div>
+        <button class="btn btn-primary" onclick="submitManual()">הוסף למערכת</button>
+      </div>
+    </div>
+
+    <div id="tab-cal" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
+        <button class="btn" onclick="changeMonth(-1)">❮</button>
+        <h3 id="calMonthTitle"></h3>
+        <button class="btn" onclick="changeMonth(1)">❯</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div id="tab-export" class="tab-content">
+      <div style="margin-bottom:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        מ- <input type="date" id="expFrom"> עד- <input type="date" id="expTo">
+        <button class="btn btn-primary" onclick="loadExport()">טען דוח</button>
+        <button class="btn" onclick="downloadCSV()">הורד CSV</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>תאריך</th><th>עבודה</th><th>הפסקה</th><th>יעד</th><th>הפרש</th></tr></thead>
+          <tbody id="expBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-settings" class="tab-content">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div><label style="font-weight:600;font-size:13px;">יעד שעות עבודה יומי</label><input type="number" id="sTarget" step="0.5" style="width:100%;" onchange="saveSettings()"></div>
+        <div><label style="font-weight:600;font-size:13px;">זמן הפסקה מאושר (דקות)</label><input type="number" id="sMaxBreak" style="width:100%;" onchange="saveSettings()"></div>
+        <div><label style="font-weight:600;font-size:13px;">שעת התחלה ברירת מחדל</label><input type="time" id="sDefStart" style="width:100%;" onchange="saveSettings()"></div>
+        <div><label style="font-weight:600;font-size:13px;">שעת סיום ברירת מחדל</label><input type="time" id="sDefEnd" style="width:100%;" onchange="saveSettings()"></div>
+      </div>
+      <hr style="margin:20px 0;opacity:0.1;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn" onclick="downloadBackup()">גיבוי נתונים (JSON)</button>
+        <label class="btn" style="cursor:pointer;">טעינת גיבוי <input type="file" style="display:none;" onchange="importBackup(this)"></label>
+        <button class="btn btn-danger" onclick="resetToday()">איפוס נתוני היום (חירום)</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script>
+// ============================================================
+//  מצב גלובלי
+// ============================================================
+const DEFAULT_STATE = () => ({
+  status:'idle', segments:[], editingIdx:-1, calDate:new Date(),
+  settings:{targetHours:8, maxBreakMins:15, defStart:'08:00', defEnd:'16:00'}
+});
+let S = DEFAULT_STATE();
+let auth, db, currentUser, unsubscribeDay=null, clockInterval=null, loginMode='login';
+
+const pad      = n => String(n).padStart(2,'0');
+const fmtHMS   = s => { const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60; return `${pad(h)}:${pad(m)}:${pad(ss)}`; };
+const todayKey = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const dateToKey= d  => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+// ============================================================
+//  ניהול מסכים
+// ============================================================
+function showScreen(name) {
+  document.getElementById('loginScreen').style.display    = name==='login'   ? 'flex'  : 'none';
+  document.getElementById('mainApp').style.display        = name==='app'     ? 'block' : 'none';
+  document.getElementById('loadingOverlay').style.display = name==='loading' ? 'flex'  : 'none';
+}
+
+// ============================================================
+//  Firebase
+// ============================================================
+function initFirebase() {
+  if (!CONFIG_READY) {
+    document.getElementById('configWarning').style.display='block';
+    showScreen('app');
+    document.getElementById('userEmail').textContent='מצב לא-מקוון';
+    updateSyncStatus('offline');
+    loadStateLocal(); startClock(); return;
+  }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth();
+  db   = firebase.firestore();
+  db.enablePersistence({synchronizeTabs:true}).catch(e=>console.warn('Persistence:',e.code));
+  window.addEventListener('online',  ()=>{db.enableNetwork(); updateSyncStatus('online');});
+  window.addEventListener('offline', ()=>{db.disableNetwork();updateSyncStatus('offline');});
+
+  auth.onAuthStateChanged(async user => {
+    if (user) {
+      // 1. עצור מאזינים ושעון של המשתמש הקודם
+      stopListeners();
+      // 2. *** אפס את כל הנתונים לברירות מחדל ***
+      S = DEFAULT_STATE();
+      // 3. הצג מסך טעינה — אחרת ייראו נתוני המשתמש הקודם
+      showScreen('loading');
+      // 4. הגדר משתמש חדש וטען את הנתונים שלו
+      currentUser = user;
+      await startApp();
+      // 5. הצג מסך ראשי עם הנתונים הנכונים
+      document.getElementById('userEmail').textContent = user.email;
+      updateSyncStatus(navigator.onLine ? 'online' : 'offline');
+      showScreen('app');
+    } else {
+      // התנתקות — אפס הכל ועבור למסך כניסה
+      currentUser = null;
+      stopListeners();
+      S = DEFAULT_STATE();
+      showScreen('login');
+    }
+  });
+}
+
+// ============================================================
+//  Auth
+// ============================================================
+function setLoginMode(mode, btn) {
+  loginMode=mode;
+  document.querySelectorAll('.login-tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('authBtn').textContent = mode==='login'?'כניסה':'הרשמה';
+  document.getElementById('authErr').textContent = '';
+  document.getElementById('authErr').style.color = 'var(--danger)';
+}
+
+async function doAuth() {
+  const email=document.getElementById('authEmail').value.trim();
+  const pass =document.getElementById('authPass').value;
+  const errEl=document.getElementById('authErr');
+  errEl.style.color='var(--danger)'; errEl.textContent='';
+  if(!email||!pass){errEl.textContent='נא למלא אימייל וסיסמה';return;}
+  try {
+    if(loginMode==='login') await auth.signInWithEmailAndPassword(email,pass);
+    else                    await auth.createUserWithEmailAndPassword(email,pass);
+  } catch(e) {
+    const msgs={
+      'auth/user-not-found':'אימייל לא קיים במערכת',
+      'auth/wrong-password':'סיסמה שגויה',
+      'auth/invalid-credential':'אימייל או סיסמה שגויים',
+      'auth/email-already-in-use':'אימייל כבר רשום — נסה להתחבר',
+      'auth/weak-password':'סיסמה חלשה מדי (מינימום 6 תווים)',
+      'auth/invalid-email':'כתובת אימייל לא תקינה',
+      'auth/too-many-requests':'יותר מדי ניסיונות — נסה מאוחר יותר',
+    };
+    errEl.textContent=msgs[e.code]||e.message;
+  }
+}
+
+async function doReset() {
+  const email=document.getElementById('authEmail').value.trim();
+  const errEl=document.getElementById('authErr');
+  if(!email){errEl.textContent='הכנס אימייל לאיפוס';return;}
+  try {
+    await auth.sendPasswordResetEmail(email);
+    errEl.style.color='var(--accent)'; errEl.textContent='נשלח מייל לאיפוס סיסמה ✓';
+  } catch(e){errEl.style.color='var(--danger)';errEl.textContent=e.message;}
+}
+
+async function doLogout() {
+  if(!confirm('להתנתק?')) return;
+  await auth.signOut(); // onAuthStateChanged ידאג לכל השאר
+}
+
+// ============================================================
+//  Firestore — נתיבים לפי uid
+// ============================================================
+const userRef     = ()    => db.collection('users').doc(currentUser.uid);
+const dayRef      = (key) => userRef().collection('days').doc(key);
+const settingsRef = ()    => userRef().collection('meta').doc('settings');
+
+// ============================================================
+//  טעינת נתונים של המשתמש הנוכחי
+// ============================================================
+async function startApp() {
+  try { const s=await settingsRef().get(); if(s.exists) S.settings={...S.settings,...s.data()}; }
+  catch(e){}
+  try {
+    const s=await dayRef(todayKey()).get();
+    if(s.exists){const d=s.data();S.segments=d.segments||[];S.status=d.status||'idle';}
+  } catch(e){}
+
+  fixConsistency(); fillSettingsForm(); fillManualForm(); updateUI();
+  if(!clockInterval) startClock();
+  startDayListener();
+}
+
+function startDayListener() {
+  if(unsubscribeDay) unsubscribeDay();
+  unsubscribeDay = dayRef(todayKey()).onSnapshot(snap=>{
+    if(!snap.exists||snap.metadata.hasPendingWrites) return;
+    const d=snap.data(); S.segments=d.segments||[]; S.status=d.status||'idle';
+    fixConsistency(); updateUI();
+  }, err=>console.warn('Listener:',err));
+}
+
+function stopListeners() {
+  if(unsubscribeDay){unsubscribeDay();unsubscribeDay=null;}
+  if(clockInterval) {clearInterval(clockInterval);clockInterval=null;}
+}
+
+// ============================================================
+//  שמירה
+// ============================================================
+async function save() {
+  if(!currentUser) return;
+  const data={segments:S.segments,status:S.status};
+  updateSyncStatus('saving');
+  try {
+    await dayRef(todayKey()).set(data);
+    await settingsRef().set(S.settings);
+    updateSyncStatus(navigator.onLine?'online':'offline');
+  } catch(e){console.warn('Queued');updateSyncStatus('offline');}
+}
+
+async function saveDayByKey(key,data) {
+  if(!currentUser) return;
+  try{await userRef().collection('days').doc(key).set(data);}catch(e){}
+}
+
+async function getDayData(key) {
+  if(currentUser){
+    try{const s=await userRef().collection('days').doc(key).get();if(s.exists)return s.data();}catch(e){}
+  }
+  return {segments:[]};
+}
+
+function loadStateLocal() {
+  const s=localStorage.getItem('att_settings'); if(s) S.settings=JSON.parse(s);
+  const d=localStorage.getItem('att_'+todayKey());
+  if(d){const p=JSON.parse(d);S.segments=p.segments||[];S.status=p.status||'idle';}
+  fixConsistency();fillSettingsForm();fillManualForm();updateUI();
+}
+
+function fixConsistency() {
+  const last=S.segments[S.segments.length-1];
+  if(S.status==='idle'&&last&&!last.end){last.end=new Date().toISOString();save();}
+  else if((S.status==='working'||S.status==='break')&&(!last||last.end)){S.status='idle';save();}
+}
+
+function updateSyncStatus(status) {
+  const dot=document.getElementById('syncDot'),label=document.getElementById('syncLabel');
+  if(!dot)return; dot.className='sync-dot';
+  if(status==='online') {dot.classList.add('sync-online'); label.textContent='מסונכרן';}
+  if(status==='offline'){dot.classList.add('sync-offline');label.textContent='לא מקוון — שומר מקומית';}
+  if(status==='saving') {dot.classList.add('sync-saving'); label.textContent='שומר...';}
+}
+
+// ============================================================
+//  טיימר
+// ============================================================
+function checkIn() {
+  if(S.status!=='idle')return;
+  S.status='working';S.segments.push({type:'work',start:new Date().toISOString(),end:null});
+  save();updateUI();
+}
+function toggleBreak() {
+  if(S.status==='idle')return;
+  const now=new Date().toISOString(),last=S.segments[S.segments.length-1];
+  if(last&&!last.end)last.end=now;
+  if(S.status==='working'){S.status='break';S.segments.push({type:'break',start:now,end:null});}
+  else                    {S.status='working';S.segments.push({type:'work',start:now,end:null});}
+  save();updateUI();
+}
+function confirmCheckOut() {
+  if(!confirm('לסיים משמרת?'))return;
+  const last=S.segments[S.segments.length-1];
+  if(last&&!last.end)last.end=new Date().toISOString();
+  S.status='idle';save();updateUI();
+}
+
+// ============================================================
+//  שעון
+// ============================================================
+function startClock(){clockInterval=setInterval(updateClock,1000);updateClock();}
+function updateClock() {
+  const now=new Date(),el=document.getElementById('mainClock');if(!el)return;
+  el.textContent=now.toLocaleTimeString('he-IL',{hour12:false});
+  document.getElementById('dateLabel').textContent=now.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+  let wSec=0,bSec=0;
+  S.segments.forEach(seg=>{
+    const s=new Date(seg.start);let e;
+    if(seg.end)e=new Date(seg.end);else if(S.status!=='idle')e=now;else return;
+    const dur=Math.max(0,Math.floor((e-s)/1000));
+    if(seg.type==='work'){wSec+=dur;}else{bSec+=dur;if(seg.end&&dur<=S.settings.maxBreakMins*60)wSec+=dur;}
+  });
+  document.getElementById('timerDisp').textContent=fmtHMS(wSec);
+  document.getElementById('workHours').textContent=fmtHMS(wSec);
+  document.getElementById('breakHours').textContent=fmtHMS(bSec);
+  const tgt=S.settings.targetHours*3600,rem=Math.max(0,tgt-wSec);
+  document.getElementById('remainingDisp').textContent=rem>0?`עוד ${fmtHMS(rem)} ליעד`:'היעד הושלם!';
+  const pct=Math.min(100,(wSec/tgt)*100);
+  document.getElementById('progPct').textContent=Math.floor(pct)+'%';
+  document.getElementById('progFill').style.width=pct+'%';
+}
+
+// ============================================================
+//  UI
+// ============================================================
+function updateUI() {
+  updateClock();renderLog();
+  const b=document.getElementById('statusBadge');
+  b.textContent=S.status==='idle'?'לא פעיל':S.status==='working'?'בעבודה':'בהפסקה';
+  b.style.background=S.status==='idle'?'#eee':S.status==='working'?'var(--accent-l)':'var(--warn-l)';
+  b.style.color=S.status==='idle'?'#666':S.status==='working'?'var(--accent-d)':'var(--warn)';
+  document.getElementById('btnIn').disabled=S.status!=='idle';
+  document.getElementById('btnBreak').disabled=S.status==='idle';
+  document.getElementById('btnOut').disabled=S.status==='idle';
+  document.getElementById('btnBreak').textContent=S.status==='break'?'חזור לעבודה':'הפסקה';
+  document.getElementById('targetDisp').textContent=fmtHMS(S.settings.targetHours*3600);
+}
+function renderLog() {
+  const list=document.getElementById('logList');if(!list)return;
+  list.innerHTML=S.segments.map((seg,i)=>{
+    let dur=0;
+    if(seg.end)dur=Math.floor((new Date(seg.end)-new Date(seg.start))/1000);
+    else if(S.status!=='idle')dur=Math.floor((new Date()-new Date(seg.start))/1000);
+    return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+      <span><strong>${seg.type==='work'?'עבודה':'הפסקה'}</strong> (${new Date(seg.start).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})})</span>
+      <span>${fmtHMS(dur)}
+        <button onclick="editSeg(${i})" style="border:none;background:none;cursor:pointer;">✎</button>
+        <button onclick="deleteSeg(${i})" style="border:none;background:none;cursor:pointer;">✕</button>
+      </span></div>`;
+  }).join('');
+}
+function fillSettingsForm(){
+  document.getElementById('sTarget').value=S.settings.targetHours;
+  document.getElementById('sMaxBreak').value=S.settings.maxBreakMins;
+  document.getElementById('sDefStart').value=S.settings.defStart;
+  document.getElementById('sDefEnd').value=S.settings.defEnd;
+}
+function fillManualForm(){
+  document.getElementById('manDate').value=todayKey();
+  document.getElementById('manStart').value=S.settings.defStart;
+  document.getElementById('manEnd').value=S.settings.defEnd;
+}
+function showTab(t){
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  const at=Array.from(document.querySelectorAll('.tab')).find(b=>b.getAttribute('onclick')&&b.getAttribute('onclick').includes(`'${t}'`));
+  if(at)at.classList.add('active');
+  if(t==='cal')renderCalendar();
+}
+
+// ============================================================
+//  הגדרות
+// ============================================================
+function saveSettings(){
+  S.settings.targetHours=parseFloat(document.getElementById('sTarget').value)||8;
+  S.settings.maxBreakMins=parseInt(document.getElementById('sMaxBreak').value)||15;
+  S.settings.defStart=document.getElementById('sDefStart').value;
+  S.settings.defEnd=document.getElementById('sDefEnd').value;
+  save();updateUI();
+}
+function resetToday(){
+  if(!confirm('זה ימחק את כל התיעוד של היום הנוכחי. להמשיך?'))return;
+  S.segments=[];S.status='idle';save();updateUI();
+}
+
+// ============================================================
+//  לוח שנה
+// ============================================================
+async function renderCalendar(){
+  const grid=document.getElementById('calGrid');
+  const year=S.calDate.getFullYear(),month=S.calDate.getMonth();
+  document.getElementById('calMonthTitle').textContent=new Date(year,month,1).toLocaleDateString('he-IL',{month:'long',year:'numeric'});
+  grid.innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--text2);font-size:12px;">טוען...</div>';
+  const lastDay=new Date(year,month+1,0).getDate();
+  const keys=[];for(let i=1;i<=lastDay;i++)keys.push(`${year}-${pad(month+1)}-${pad(i)}`);
+  const dayData={};await Promise.all(keys.map(async k=>{dayData[k]=await getDayData(k);}));
+  grid.innerHTML='';
+  ['א','ב','ג','ד','ה','ו','ש'].forEach(h=>grid.innerHTML+=`<div class="cal-day-head">${h}</div>`);
+  const firstDay=new Date(year,month,1).getDay();
+  for(let i=0;i<firstDay;i++)grid.innerHTML+=`<div class="cal-day other-month"></div>`;
+  for(let i=1;i<=lastDay;i++){
+    const k=`${year}-${pad(month+1)}-${pad(i)}`,data=dayData[k]||{segments:[]};
+    let w=0;
+    (data.segments||[]).forEach(s=>{
+      const du=s.end?Math.floor((new Date(s.end)-new Date(s.start))/1000):0;
+      if(s.type==='work')w+=du;else if(s.end&&du<=S.settings.maxBreakMins*60)w+=du;
+    });
+    grid.innerHTML+=`<div class="cal-day ${k===todayKey()?'today':''}"><span>${i}</span><div class="cal-work-sum">${w>0?fmtHMS(w):''}</div></div>`;
+  }
+}
+function changeMonth(dir){S.calDate.setMonth(S.calDate.getMonth()+dir);renderCalendar();}
+
+// ============================================================
+//  הוספה ידנית
+// ============================================================
+async function submitManual(){
+  const day=document.getElementById('manDate').value;
+  const startT=document.getElementById('manStart').value;
+  const endT=document.getElementById('manEnd').value;
+  if(!day||!startT||!endT)return alert('נא למלא את כל השדות');
+  const fullStart=new Date(`${day}T${startT}:00`).toISOString();
+  const fullEnd=new Date(`${day}T${endT}:00`).toISOString();
+  if(day===todayKey()){S.segments.push({type:'work',start:fullStart,end:fullEnd});save();}
+  else{const data=await getDayData(day);data.segments=data.segments||[];data.segments.push({type:'work',start:fullStart,end:fullEnd});await saveDayByKey(day,data);}
+  alert('נוסף בהצלחה!');updateUI();
+}
+
+// ============================================================
+//  ייצוא
+// ============================================================
+async function loadExport(){
+  const from=new Date(document.getElementById('expFrom').value);
+  const to=new Date(document.getElementById('expTo').value);
+  if(isNaN(from))return;
+  document.getElementById('expBody').innerHTML='<tr><td colspan="5" style="text-align:center;">טוען...</td></tr>';
+  const keys=[];for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1))keys.push(dateToKey(d));
+  const allData={};await Promise.all(keys.map(async k=>{allData[k]=await getDayData(k);}));
+  let html='';
+  keys.forEach(k=>{
+    const data=allData[k]||{segments:[]};let w=0,b=0;
+    (data.segments||[]).forEach(s=>{
+      const du=s.end?Math.floor((new Date(s.end)-new Date(s.start))/1000):0;
+      if(s.type==='work')w+=du;else{b+=du;if(s.end&&du<=S.settings.maxBreakMins*60)w+=du;}
+    });
+    if(w>0){
+      const diff=w-S.settings.targetHours*3600,displayDate=k.split('-').reverse().join('/');
+      html+=`<tr><td>${displayDate}</td><td>${fmtHMS(w)}</td><td>${fmtHMS(b)}</td><td>${S.settings.targetHours}</td><td style="color:${diff>=0?'green':'red'}">${diff>=0?'+':''}${fmtHMS(Math.abs(diff))}</td></tr>`;
+    }
+  });
+  document.getElementById('expBody').innerHTML=html||'<tr><td colspan="5">אין נתונים</td></tr>';
+}
+function downloadCSV(){
+  const rows=document.querySelectorAll('#expBody tr');if(!rows.length)return alert('טען דוח תחילה');
+  let csv='\uFEFFתאריך,עבודה,הפסקה,יעד,הפרש\n';
+  rows.forEach(r=>{csv+=Array.from(r.querySelectorAll('td')).map(td=>td.innerText).join(',')+'\n';});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+  a.download=`report_${todayKey()}.csv`;a.click();
+}
+
+// ============================================================
+//  עריכה ומחיקה
+// ============================================================
+function editSeg(i){
+  S.editingIdx=i;
+  document.getElementById('editStart').value=new Date(S.segments[i].start).toTimeString().slice(0,8);
+  document.getElementById('editEnd').value=S.segments[i].end?new Date(S.segments[i].end).toTimeString().slice(0,8):'';
+  document.getElementById('editArea').style.display='block';
+}
+function saveEdit(){
+  const seg=S.segments[S.editingIdx],orig=new Date(seg.start);
+  const d=`${orig.getFullYear()}-${pad(orig.getMonth()+1)}-${pad(orig.getDate())}`;
+  seg.start=new Date(`${d}T${document.getElementById('editStart').value}`).toISOString();
+  if(document.getElementById('editEnd').value)seg.end=new Date(`${d}T${document.getElementById('editEnd').value}`).toISOString();
+  S.editingIdx=-1;document.getElementById('editArea').style.display='none';
+  save();updateUI();
+}
+function cancelEdit(){S.editingIdx=-1;document.getElementById('editArea').style.display='none';}
+function deleteSeg(i){if(!confirm('למחוק?'))return;S.segments.splice(i,1);save();updateUI();}
+
+// ============================================================
+//  גיבוי
+// ============================================================
+async function downloadBackup(){
+  const data={};
+  if(currentUser){
+    try{
+      const snap=await userRef().collection('days').get();
+      snap.forEach(doc=>{data['att_'+doc.id]=JSON.stringify(doc.data());});
+      const sSnap=await settingsRef().get();
+      if(sSnap.exists)data['att_settings']=JSON.stringify(sSnap.data());
+    }catch(e){}
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download=`backup_${todayKey()}.json`;a.click();
+}
+async function importBackup(input){
+  const r=new FileReader();
+  r.onload=async e=>{
+    const d=JSON.parse(e.target.result);
+    if(currentUser){
+      const batch=db.batch();
+      for(const [k,v] of Object.entries(d)){
+        if(k.startsWith('att_')&&k!=='att_settings')
+          batch.set(userRef().collection('days').doc(k.replace('att_','')),JSON.parse(v));
+      }
+      if(d['att_settings'])batch.set(settingsRef(),JSON.parse(d['att_settings']));
+      try{await batch.commit();}catch(err){console.warn('Import failed:',err);}
+    }
+    alert('גיבוי נטען בהצלחה!');location.reload();
+  };
+  r.readAsText(input.files[0]);
+}
+
+// ============================================================
+//  הפעלה
+// ============================================================
+initFirebase();
+</script>
+</body>
+</html>
